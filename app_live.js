@@ -533,7 +533,9 @@ const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onlo
       CLIPS.forEach((n, k) => { if (metas[k]) clips[n] = { meta: metas[k], base: `anim/${lay.id}/${n}/`, frames: [], ready: false }; });
       let meta, base, still;
       const first = Object.values(clips)[0];
-      if (first) { meta = { ...first.meta, values: [0], frames: [first.meta.frames[0]] }; base = first.base; }
+      const rest = await getJSON(`anim/${lay.id}/rest.json`);   // high-res standing still, when rendered
+      if (first && rest) { meta = { ...first.meta, ...rest, values: [0] }; if (first.meta.foot) meta.foot = first.meta.y + first.meta.foot - rest.y; base = `anim/${lay.id}/`; }
+      else if (first) { meta = { ...first.meta, values: [0], frames: [first.meta.frames[0]] }; base = first.base; }
       else {
         for (base of [`poses/${lay.id}/`, `poses_tmp/${lay.id}/`]) if ((meta = await getJSON(base + 'meta.json'))) break;
       }
