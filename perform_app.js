@@ -1,7 +1,7 @@
 /* VoiceTypo · 한 마리 공연 (yellow + pink, same moves)
    start: back to the audience → turn to the front → bow → perform;  end: face front → bow → turn away.
-   voice → motion: pitch = forward/back bend (team scale A: 180 straight, 210 back 30°, 0 = folded over / upside down),
-   vowel = turn (new syllable: a full 360° spin; gliding "아~이~" inside one breath: turns along with the pitch → a curve),
+   voice → motion: pitch = forward/back bend (team scale A: 180 straight, 210 back 30°, 0 = folded over; low voice → forward, high → back),
+   vowel = direction on the circle (8 vowels × 45°; gliding "아~이~" inside one breath: turns along with the pitch → a curve),
    long voice = bounce, loud voice = slight left/right tremble.
    Every (turn, bend) pair is a Cycles render (band5/pose_grid.py); the page blends the two nearest frames.
    Inputs: team recogniser (Seoeun's calibration SVM, sent by Jinhee's bubble_serve.py over WebSocket), browser mic
@@ -140,8 +140,8 @@ function vtCalDone() {
 
 /* ------------------------------------------------------------------ settings */
 const S = {
-  flipSemis: 12,        // this many semitones above your normal pitch = fully folded over (A = 0)
-  backSemis: 5,         // this many below = leaning back 30° (A = 210)
+  foldSemis: 10,        // this many semitones BELOW your normal pitch = fully bent forward / folded over (A = 0)
+  backSemis: 6,         // this many ABOVE = head thrown back 30° (A = 210)   — low voice bows down, high voice looks up
   gate: .06,            // voice level that counts as voice (0..1)
   loud: .55,            // level that starts the tremble
   longS: 1.0,           // voiced longer than this → bounce
@@ -229,11 +229,11 @@ const DEMO = [
   [.55, 205, 205, .45, '오', '오'], [.4, 0, 0, 0, null, null],          // 오!  → 90°
   [.55, 200, 200, .45, '으', '으'], [.4, 0, 0, 0, null, null],          // 으!  → 180°
   [.55, 205, 205, .45, '아', '아'], [.6, 0, 0, 0, null, null],          // 아!  → 0° (front)
-  [3.6, 175, 330, .42, '아', '이'], [.9, 0, 0, 0, null, null],          // 아~~~이~~  low → high glide: the curve
+  [.8, 140, 140, .42, '아', '아'], [3.2, 140, 330, .42, '아', '이'], [.9, 0, 0, 0, null, null],   // 아(low, bowed)~~~이~~(high, head back): the curve
   [2.6, 200, 200, .4, '오', '오'], [.7, 0, 0, 0, null, null],           // 오~~~ long: bounce
   [1.6, 210, 215, .9, '에', '에'], [.7, 0, 0, 0, null, null],           // 에! loud: tremble
-  [2.2, 220, 470, .5, '이', '이'], [1.6, 0, 0, 0, null, null],          // 이 going very high: folds over
-  [1.8, 170, 160, .4, '우', '우'], [2.2, 0, 0, 0, null, null],          // 우 low: leans back
+  [2.2, 220, 420, .5, '이', '이'], [1.6, 0, 0, 0, null, null],          // 이 going high: head thrown back
+  [2.4, 170, 105, .4, '우', '우'], [2.2, 0, 0, 0, null, null],          // 우 going very low: folds forward
 ];
 const DEMO_LEN = DEMO.reduce((s, r) => s + r[0], 0);
 function demoFrame(t) {
@@ -311,8 +311,8 @@ function spring(x, v, target, w, dt) { const a = w * w * (target - x) - 2 * w * 
 
 function pitchToA(f0) {
   const st = 12 * Math.log2(f0 / P.ref);
-  if (st <= 0) return 180 + 30 * clamp(-st / S.backSemis);
-  return 180 - 180 * clamp(st / S.flipSemis) ** 1.15;
+  if (st >= 0) return 180 + 30 * clamp(st / S.backSemis);          // higher → head back, up to 210
+  return 180 - 180 * clamp(-st / S.foldSemis);                       // lower → bends forward, down to 0
 }
 
 function performStep(dt) {
@@ -351,7 +351,7 @@ function performStep(dt) {
   }
   // turn: spin animation, else a spring (slow enough that a glide draws a curve together with the bend)
   if (P.spin) { const s = P.spin; s.t += dt; const u = clamp(s.t / s.d); const e = u * u * u * (u * (6 * u - 15) + 10); P.yaw = lerp(s.from, s.to, e); P.vY = 0; if (u >= 1) { P.spin = null; P.yaw = s.to; } }
-  else [P.yaw, P.vY] = spring(P.yaw, P.vY, P.yawTarget, 4.2, dt);
+  else [P.yaw, P.vY] = spring(P.yaw, P.vY, P.yawTarget, 2.2, dt);   // ~1.5 s: spread over the glide, so turn + bend draw one curve
   [P.A, P.vA] = spring(P.A, P.vA, P.ATarget, 5.5, dt); P.A = clamp(P.A, 0, 210);
   // long voice → bounce, loud voice → tremble
   P.bounce = lerp(P.bounce, v && P.voicedT > S.longS ? 1 : 0, 1 - Math.exp(-dt * (v ? 4 : 6)));
@@ -496,7 +496,7 @@ function bindUI() {
   $('#srcSel').onchange = () => { $('#wsRow').hidden = $('#srcSel').value !== 'ws'; if (IN.mode !== 'none') useSource($('#srcSel').value); };
   $('#wsRow').hidden = $('#srcSel').value !== 'ws';
   $('#wsGo').onclick = () => useSource('ws');
-  for (const [id, key, f] of [['sFlip', 'flipSemis', v => v + '반음'], ['sGate', 'gate', v => v], ['sLoud', 'loud', v => v]]) {
+  for (const [id, key, f] of [['sFlip', 'foldSemis', v => v + '반음'], ['sGate', 'gate', v => v], ['sLoud', 'loud', v => v]]) {
     const el = $('#' + id), out = el.nextElementSibling; el.value = S[key]; out.textContent = f(S[key]);
     el.oninput = () => { S[key] = +el.value; out.textContent = f(S[key]); };
   }

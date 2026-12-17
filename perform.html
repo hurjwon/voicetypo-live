@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VoiceTypo 공연</title>
-<meta name="claude:search" content="털실 머리 인형 두 마리(노랑·분홍)가 목소리에 맞춰 공연하는 웹 프로토타입. 시작하면 뒤돌아 있던 인형이 앞으로 돌아 인사하고, 음높이로 앞뒤로 숙이거나 뒤집히고, 모음마다 한 바퀴 돌고, 길게 내면 통통 튀고, 크게 내면 좌우로 떤다. 종료하면 인사하고 다시 뒤돈다. 팀 음성 인식기, 브라우저 마이크, 데모 입력을 고를 수 있다.">
+<meta name="claude:search" content="털실 머리 인형 두 마리(노랑·분홍)가 목소리에 맞춰 공연하는 웹 프로토타입. 시작하면 뒤돌아 있던 인형이 앞으로 돌아 인사하고, 낮은 소리엔 앞으로 숙이고 높은 소리엔 고개를 뒤로 젖히며, 모음마다 360도를 8칸으로 나눈 방향으로 돌고, 길게 내면 통통 튀고, 크게 내면 좌우로 떤다. 종료하면 인사하고 다시 뒤돈다. 팀 음성 인식기, 브라우저 마이크, 데모 입력을 고를 수 있다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css?v=7">
@@ -91,16 +91,16 @@
   <div class="card">
     <h2>움직임 연결</h2>
     <table class="map">
-      <tr><td>음높이</td><td>앞뒤 숙임 — 높을수록 앞으로, 아주 높으면 뒤집혀요(0°), 낮으면 뒤로 30°(210°)</td></tr>
+      <tr><td>음높이</td><td>앞뒤 숙임 — 낮을수록 앞으로 숙이고(아주 낮으면 0°까지 접혀요), 높을수록 고개를 뒤로 젖혀요(최대 210°)</td></tr>
       <tr><td>모음</td><td>360°를 8칸(45°씩)으로 나눠 모음마다 그 방향으로 돌아요. 끊어서 내면 바로 돌고, "아~~이~~"처럼 이어서 바꾸면 음높이와 함께 곡선을 따라 천천히 돌아요</td></tr>
       <tr><td>길게</td><td>바운스</td></tr>
       <tr><td>크게</td><td>살짝 좌우 떨림</td></tr>
     </table>
-    <label class="slider" for="sFlip"><span>뒤집히는 높이</span><input id="sFlip" type="range" min="5" max="18" step="1"><b></b></label>
+    <label class="slider" for="sFlip"><span>끝까지 숙이는 낮이</span><input id="sFlip" type="range" min="4" max="18" step="1"><b></b></label>
     <label class="slider" for="sGate"><span>소리 문턱</span><input id="sGate" type="range" min="0.01" max="0.3" step="0.01"><b></b></label>
     <label class="slider" for="sLoud"><span>떨림 시작 크기</span><input id="sLoud" type="range" min="0.2" max="0.95" step="0.05"><b></b></label>
   </div>
 </section>
-<script src="perform_app.js?v=4"></script>
+<script src="perform_app.js?v=5"></script>
 </body>
 </html>
