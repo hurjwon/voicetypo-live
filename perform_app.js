@@ -146,6 +146,7 @@ const S = {
   loud: .55,            // level that starts the tremble
   longS: 1.0,           // voiced longer than this → bounce
   gapS: .18,            // silence longer than this ends a syllable (the next vowel turns quickly)
+  speed: 1.4,           // how fast the doll answers (springs, turns); 1 = calm, 2 = snappy
   homeS: 1.4,           // silence this long → face the audience again, straight
 };
 // vowel → direction: the full circle split into 8 (45° each), in vowel-chart order going round the mouth
@@ -249,7 +250,7 @@ function readInput(dt) {
     let s = 0; for (const v of IN.buf) s += v * v; const rms = Math.sqrt(s / IN.buf.length);
     IN.level = clamp(rms * 7); const [f, cl] = IN.level > S.gate * .6 ? yin(IN.buf, IN.ctx.sampleRate) : [0, 0];
     IN.f0 = f; IN.voiced = IN.level > S.gate && f > 0;
-    if (now - vowelLast > 80) { vowelLast = now; IN.vowel = micVowel(); }
+    if (now - vowelLast > 50) { vowelLast = now; IN.vowel = micVowel(); }
   } else if (IN.mode === 'ws') {
     let lv = 0; if (IN.an) { IN.an.getFloatTimeDomainData(IN.buf); let s = 0; for (const v of IN.buf) s += v * v; lv = clamp(Math.sqrt(s / IN.buf.length) * 7); }
     const p = IN.wsFrame, stale = now - IN.wsLast > 400;
@@ -277,11 +278,11 @@ function micVowel() {
     [raw, conf] = vtClassify(med(0), med(1), med(2), V.type);
     if (V.cal) vtCalFeed(fm);
   }
-  if (raw >= 0 && conf > .15) for (let i = 0; i < 7; i++) V.ema[i] = .6 * V.ema[i] + .4 * (i === raw ? conf : (1 - conf) / 6);
+  if (raw >= 0 && conf > .15) for (let i = 0; i < 7; i++) V.ema[i] = .45 * V.ema[i] + .55 * (i === raw ? conf : (1 - conf) / 6);
   else for (let i = 0; i < 7; i++) V.ema[i] *= .78;
   let bi = 0; for (let i = 1; i < 7; i++) if (V.ema[i] > V.ema[bi]) bi = i;
   const be = V.ema[bi];
-  if (V.disp < 0) { if (be >= .18) V.disp = bi; } else if (bi === V.disp) { if (be < .10) V.disp = -1; }
+  if (V.disp < 0) { if (be >= .15) V.disp = bi; } else if (bi === V.disp) { if (be < .10) V.disp = -1; }
   else if (be >= .35 && be > V.ema[V.disp] * 1.25) V.disp = bi; else if (be < .10) V.disp = -1;
   return V.disp >= 0 ? HANGUL[V.disp] : null;
 }
@@ -335,7 +336,7 @@ function performStep(dt) {
       // the vowel's own direction on the circle, reached the short way round
       const to = Math.round((P.yaw - dir) / 360) * 360 + dir;
       if (onset || !P.lastVowel) {                                                    // a new syllable: a quick, clean turn to its direction
-        if (Math.abs(to - P.yaw) > 1) { P.spin = { from: P.yaw, to, t: 0, d: .3 + .7 * Math.abs(to - P.yaw) / 180 }; }
+        if (Math.abs(to - P.yaw) > 1) { P.spin = { from: P.yaw, to, t: 0, d: (.25 + .6 * Math.abs(to - P.yaw) / 180) / S.speed }; }
         P.yawTarget = to;
       } else if (vw !== P.lastVowel && !P.spin) {                                    // gliding to another vowel inside one breath: slow, follows the pitch → a curve
         P.yawTarget = to;
@@ -351,8 +352,8 @@ function performStep(dt) {
   }
   // turn: spin animation, else a spring (slow enough that a glide draws a curve together with the bend)
   if (P.spin) { const s = P.spin; s.t += dt; const u = clamp(s.t / s.d); const e = u * u * u * (u * (6 * u - 15) + 10); P.yaw = lerp(s.from, s.to, e); P.vY = 0; if (u >= 1) { P.spin = null; P.yaw = s.to; } }
-  else [P.yaw, P.vY] = spring(P.yaw, P.vY, P.yawTarget, 2.2, dt);   // ~1.5 s: spread over the glide, so turn + bend draw one curve
-  [P.A, P.vA] = spring(P.A, P.vA, P.ATarget, 5.5, dt); P.A = clamp(P.A, 0, 210);
+  else [P.yaw, P.vY] = spring(P.yaw, P.vY, P.yawTarget, 2.4 * S.speed, dt);   // ~1.5 s: spread over the glide, so turn + bend draw one curve
+  [P.A, P.vA] = spring(P.A, P.vA, P.ATarget, 6.5 * S.speed, dt); P.A = clamp(P.A, 0, 210);
   // long voice → bounce, loud voice → tremble
   P.bounce = lerp(P.bounce, v && P.voicedT > S.longS ? 1 : 0, 1 - Math.exp(-dt * (v ? 4 : 6)));
   P.trem = lerp(P.trem, v && IN.level > S.loud ? clamp((IN.level - S.loud) / (1 - S.loud) * 1.6 + .35) : 0, 1 - Math.exp(-dt * 10));
@@ -404,6 +405,9 @@ function drawDoll(d, t) {
   for (const [dy, da] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]]) {
     const yy = ((y + dy * g.ystep) % 360 + 360) % 360, ai = g.levels.indexOf(aa) + da; if (ai >= 0 && ai < g.levels.length) getDec(d, frameKey(yy, g.levels[ai]));
   }
+  // …and where the doll is heading (end of a turn, the bend it springs to, halfway), so a fast move never waits for decoding
+  const goY = P.spin ? P.spin.to : P.yawTarget;
+  for (const f of [1, .5]) { const [p1, p2] = pick(d, lerp(P.yaw, goY, f), lerp(P.A, P.ATarget, f)); getDec(d, nearestLoaded(d, p1)); getDec(d, nearestLoaded(d, p2)); }
   if (!A) { A = d.lastA; u = 0; B = null; } if (!A) return;      // keep the last picture until the new one is decoded
   if (!B) u = 0;
   const sig = A.src + '|' + (B ? B.src : '') + '|' + u.toFixed(2);
@@ -424,6 +428,12 @@ async function loadStage() {
   for (const id of STILL) {                                // the rest of the band stands still
     const r = await getJSON(`anim/${id}/rest.json`); if (!r) continue;
     const box = document.createElement('div'); box.className = 'doll still'; box.innerHTML = `<img alt="" src="anim/${id}/rest.webp">`; place(box, r); stage.appendChild(box);
+  }
+  if (window.VT_3D) {                                      // real-time 3D page: rt3d.js draws the two performers
+    $('#loading').textContent = '3D 인형 준비 중…';
+    try { await window.VT_3D(); $('#loading').textContent = ''; $('#startBtn').disabled = false; }
+    catch (e) { console.error(e); $('#loading').innerHTML = '이 기기에서 3D를 열 수 없어요 — <a href="perform.html" style="color:#ffd35c">그림 버전으로 보기</a>'; }
+    return;
   }
   const order = [];
   // phones / small screens get the light set (≈ half the pixels each way)
@@ -496,7 +506,7 @@ function bindUI() {
   $('#srcSel').onchange = () => { $('#wsRow').hidden = $('#srcSel').value !== 'ws'; if (IN.mode !== 'none') useSource($('#srcSel').value); };
   $('#wsRow').hidden = $('#srcSel').value !== 'ws';
   $('#wsGo').onclick = () => useSource('ws');
-  for (const [id, key, f] of [['sFlip', 'foldSemis', v => v + '반음'], ['sGate', 'gate', v => v], ['sLoud', 'loud', v => v]]) {
+  for (const [id, key, f] of [['sFlip', 'foldSemis', v => v + '반음'], ['sGate', 'gate', v => v], ['sLoud', 'loud', v => v], ['sSpeed', 'speed', v => v + '배']]) {
     const el = $('#' + id), out = el.nextElementSibling; el.value = S[key]; out.textContent = f(S[key]);
     el.oninput = () => { S[key] = +el.value; out.textContent = f(S[key]); };
   }
