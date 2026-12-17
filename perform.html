@@ -35,6 +35,12 @@
 .vt-cal{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;margin:6px 0}
 .vt-cal button{min-height:40px;padding:0 14px;border-radius:20px;background:var(--card);border:1.5px solid var(--acc);color:var(--acc);font-weight:700}
 .vt-cal b{font:400 22px/1 "Do Hyeon",sans-serif;color:var(--acc)}.vt-cal small{color:var(--mute)}
+.dial{position:relative;width:200px;height:200px;margin:40px auto 36px;border-radius:50%;border:1.5px solid #ffffff26}
+.dial span{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;display:grid;place-content:center;gap:1px;border-radius:50%;background:#2a2330;transform:rotate(var(--a)) translateY(-100px) rotate(calc(-1 * var(--a)));transition:background .15s}
+.dial span b{font:400 20px/1 "Do Hyeon",sans-serif;color:#fff}.dial span i{font:500 10px/1 "Noto Sans KR",sans-serif;font-style:normal;color:var(--mute)}
+.dial span.on{background:var(--acc,#ffd35c)}.dial span.on b,.dial span.on i{color:#241b0a}
+.dial em{position:absolute;left:calc(50% - 2px);top:14%;width:4px;height:36%;background:#ff4f8b;border-radius:2px;transform-origin:50% 100%}
+.dial::after{content:"";position:absolute;left:calc(50% - 6px);top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:#ff4f8b}
 .map td{padding:5px 8px;border-bottom:1px solid #ffffff14;font-size:14px}.map td:first-child{color:var(--acc);font-weight:700;white-space:nowrap}
 </style>
 </head>
@@ -79,12 +85,14 @@
       <dt>회전</dt><dd id="turn">0°</dd>
     </dl>
     <div class="meter"><div id="lvl"></div></div>
+    <div id="dial" class="dial" role="img" aria-label="모음별 방향: 360도를 8칸으로 나눈 원"></div>
+    <p class="hint">위가 정면(관객 쪽)이에요. 바늘이 지금 인형이 보는 방향이에요. 애는 인식기가 에와 같이 들어서 자리만 잡아 뒀어요.</p>
   </div>
   <div class="card">
     <h2>움직임 연결</h2>
     <table class="map">
       <tr><td>음높이</td><td>앞뒤 숙임 — 높을수록 앞으로, 아주 높으면 뒤집혀요(0°), 낮으면 뒤로 30°(210°)</td></tr>
-      <tr><td>모음</td><td>끊어서 내면 한 바퀴, "아~~이~~"처럼 이어서 바꾸면 음높이와 함께 곡선을 따라 돌아요</td></tr>
+      <tr><td>모음</td><td>360°를 8칸(45°씩)으로 나눠 모음마다 그 방향으로 돌아요. 끊어서 내면 바로 돌고, "아~~이~~"처럼 이어서 바꾸면 음높이와 함께 곡선을 따라 천천히 돌아요</td></tr>
       <tr><td>길게</td><td>바운스</td></tr>
       <tr><td>크게</td><td>살짝 좌우 떨림</td></tr>
     </table>
@@ -93,6 +101,6 @@
     <label class="slider" for="sLoud"><span>떨림 시작 크기</span><input id="sLoud" type="range" min="0.2" max="0.95" step="0.05"><b></b></label>
   </div>
 </section>
-<script src="perform_app.js?v=3"></script>
+<script src="perform_app.js?v=4"></script>
 </body>
 </html>

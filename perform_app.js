@@ -145,12 +145,16 @@ const S = {
   gate: .06,            // voice level that counts as voice (0..1)
   loud: .55,            // level that starts the tremble
   longS: 1.0,           // voiced longer than this → bounce
-  gapS: .18,            // silence longer than this ends a syllable (the next vowel spins)
+  gapS: .18,            // silence longer than this ends a syllable (the next vowel turns quickly)
   homeS: 1.4,           // silence this long → face the audience again, straight
 };
-// vowel → direction the doll turns to while gliding (deg, + = to its left as seen by the audience... picture right)
-const VDIR = { '아': 0, '에': 40, '이': 80, '어': -40, '오': -80, '우': -120, '으': 120 };
-const HANGUL = ['아', '에', '이', '오', '우', '으', '어'];
+// vowel → direction: the full circle split into 8 (45° each), in vowel-chart order going round the mouth
+// (아 low → 어 → 오 → 우 back/high → 으 → 이 front/high → 에 → 애 → back to 아). 0° = facing the audience.
+// The recognisers (team SVM, 소리짓) give 7 vowels — 에 and 애 come out as 에 — so 애's slot is kept for later.
+// change the order with ?vorder=아어오우으이에애
+const VORDER = [...(QS.get('vorder') || '아어오우으이에애')].slice(0, 8);
+const VDIR = Object.fromEntries(VORDER.map((v, i) => [v, i * 45]));
+const HANGUL = ['아', '에', '이', '오', '우', '으', '어', '애'];
 
 /* ------------------------------------------------------------------ input: one feature frame per animation frame */
 const IN = { mode: 'none', level: 0, f0: 0, vowel: null, voiced: false, ws: null, wsState: '', wsLast: 0, wsFrame: null, ctx: null, an: null, big: null, buf: null, chunk: null, demoT: 0 };
@@ -221,8 +225,10 @@ function stopInput() {
 // scripted demo: [seconds, f0 start, f0 end, level, vowel start, vowel end]  (null vowel = silence)
 const DEMO = [
   [1.2, 0, 0, 0, null, null],
-  [.55, 200, 200, .45, '아', '아'], [.4, 0, 0, 0, null, null],          // 아!  (spin)
-  [.55, 205, 205, .45, '이', '이'], [.6, 0, 0, 0, null, null],          // 이!  (spin)
+  [.55, 200, 200, .45, '어', '어'], [.4, 0, 0, 0, null, null],          // 어!  → 45°
+  [.55, 205, 205, .45, '오', '오'], [.4, 0, 0, 0, null, null],          // 오!  → 90°
+  [.55, 200, 200, .45, '으', '으'], [.4, 0, 0, 0, null, null],          // 으!  → 180°
+  [.55, 205, 205, .45, '아', '아'], [.6, 0, 0, 0, null, null],          // 아!  → 0° (front)
   [3.6, 175, 330, .42, '아', '이'], [.9, 0, 0, 0, null, null],          // 아~~~이~~  low → high glide: the curve
   [2.6, 200, 200, .4, '오', '오'], [.7, 0, 0, 0, null, null],           // 오~~~ long: bounce
   [1.6, 210, 215, .9, '에', '에'], [.7, 0, 0, 0, null, null],           // 에! loud: tremble
@@ -326,11 +332,13 @@ function performStep(dt) {
     const vw = IN.vowel;
     if (vw) {
       const dir = VDIR[vw];
-      if (onset || !P.lastVowel) {                                                    // a new syllable: one full turn, ending at its direction
-        const from = P.yaw, base = Math.round((from - dir) / 360) * 360 + dir, to = base + (P.spinDir = -(P.spinDir || 1)) * 360;
-        P.spin = { from, to, t: 0, d: .95 }; P.yawTarget = to;
-      } else if (vw !== P.lastVowel && !P.spin) {                                    // gliding to another vowel inside one breath
-        P.yawTarget = Math.round((P.yaw - dir) / 360) * 360 + dir;
+      // the vowel's own direction on the circle, reached the short way round
+      const to = Math.round((P.yaw - dir) / 360) * 360 + dir;
+      if (onset || !P.lastVowel) {                                                    // a new syllable: a quick, clean turn to its direction
+        if (Math.abs(to - P.yaw) > 1) { P.spin = { from: P.yaw, to, t: 0, d: .3 + .7 * Math.abs(to - P.yaw) / 180 }; }
+        P.yawTarget = to;
+      } else if (vw !== P.lastVowel && !P.spin) {                                    // gliding to another vowel inside one breath: slow, follows the pitch → a curve
+        P.yawTarget = to;
       }
       P.lastVowel = vw;
     }
@@ -457,7 +465,13 @@ function hud() {
   $('#pitch').textContent = IN.f0 ? `${IN.f0 | 0} Hz` + (P.ref ? ` (${(12 * Math.log2(IN.f0 / P.ref)).toFixed(1)}반음)` : '') : '–';
   $('#bend').textContent = `${Math.round(P.A)}°`; $('#turn').textContent = `${Math.round((((P.yaw % 360) + 540) % 360) - 180)}°`;
   $('#lvl').style.width = (IN.level * 100).toFixed(0) + '%'; $('#lvl').classList.toggle('loud', IN.level > S.loud);
-  $('#tags').innerHTML = [P.bounce > .3 ? '<span>바운스</span>' : '', P.trem > .3 ? '<span>떨림</span>' : '', P.spin ? '<span>한 바퀴</span>' : ''].join('');
+  const dial = $('#dial');
+  if (dial) {
+    if (!dial.childElementCount) dial.innerHTML = VORDER.map((v, i) => `<span data-v="${v}" style="--a:${i * 45}deg"><b>${v}</b><i>${i * 45}°</i></span>`).join('') + '<em id="dialHand"></em>';
+    for (const s of dial.children) if (s.dataset.v) s.classList.toggle('on', s.dataset.v === IN.vowel);
+    $('#dialHand').style.transform = `rotate(${(((P.yaw % 360) + 360) % 360).toFixed(1)}deg)`;
+  }
+  $('#tags').innerHTML = [P.bounce > .3 ? '<span>바운스</span>' : '', P.trem > .3 ? '<span>떨림</span>' : '', P.spin ? '<span>회전</span>' : ''].join('');
   $('#src').textContent = IN.mode === 'ws' ? `팀 인식기 · ${IN.wsState}` : IN.mode === 'mic' ? '브라우저 마이크' : IN.mode === 'demo' ? '데모' : '입력 꺼짐';
   $('#startBtn').hidden = P.state !== 'back'; $('#endBtn').hidden = P.state !== 'perform';
 }
