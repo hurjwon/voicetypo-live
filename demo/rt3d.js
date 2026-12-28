@@ -139,17 +139,23 @@ class Doll {
         return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
                    mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
       float mott(vec3 p) { return 0.6 * vn(p * 20.0) + 0.4 * vn(p * 52.0); }`;
+    // hairline: the cap's own edge is a staircase of faces; a smooth line just inside it decides where fur ends and hair begins
+    const capI = B.mats.findIndex(n => /^wig_cap/.test(n || '')), smoothCap = this.id === 'yellow' && capI >= 0, hc = this.M.bones[5].head;
+    uni.uCapC = { value: new THREE.Vector2(hc[0], hc[1]) };
+    const HAIRLINE = /* glsl */`
+      uniform vec2 uCapC;
+      float hairline(vec3 p) { vec2 c = p.xy - uCapC; float an = abs(atan(c.x, -c.y)); return mix(3.30, 2.775, smoothstep(1.78, 2.55, an)) + 0.012 * abs(sin(an * 13.0)); }`;
     const surf = name => {
       const c = this.M.materials[name] || { color: [.5, .5, .5], rough: .8 }; const isSkin = /_under|_fur/.test(name || '');
       const m = new THREE.MeshPhysicalMaterial(isSkin
         ? { color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0, sheen: .45, sheenColor: lin(L.furEff), sheenRoughness: .42 }
         : { color: lin(c.color), roughness: c.rough, metalness: 0, specularIntensity: c.spec ?? .5, clearcoat: c.coat || 0 });
       m.userData.uni = uni;
-      if (name === 'wig_cap') { const hc = this.M.bones[5].head; m.userData.uni = Object.assign({ uCapC: { value: new THREE.Vector2(hc[0], hc[1]) } }, uni);
-        return skinned(m, { head: 'varying vec3 vRest;', pos: 'vRest = position;',
-          frag: f => f.replace('#include <common>', '#include <common>\nvarying vec3 vRest; uniform vec2 uCapC;').replace('#include <color_fragment>', `#include <color_fragment>
+      if (/^wig_cap/.test(name || '')) return skinned(m, { head: 'attribute float aAO; varying float vAO; varying vec3 vRest;', pos: 'vRest = position; vAO = aAO;',
+        frag: f => f.replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + NOISE + HAIRLINE).replace('#include <color_fragment>', `#include <color_fragment>
             { vec2 cq = vRest.xy - uCapC; float an = atan(cq.y, cq.x) * 13.0, st = abs(sin(an)), tw = 0.5 + 0.5 * sin(vRest.z * 95.0 + length(cq) * -95.0 + an * 2.0);
-              diffuseColor.rgb *= mix(0.30, 0.80, smoothstep(0.0, 0.75, st)) * mix(0.72, 1.0, tw); }`) }); }
+              diffuseColor.rgb *= mix(0.30, 0.80, smoothstep(0.0, 0.75, st)) * mix(0.72, 1.0, tw);
+              ${smoothCap ? 'float hl = hairline(vRest); diffuseColor.rgb = mix(uFurCol * mix(1.0 - uMott, 1.0 + uMott * .45, mott(vRest)) * 0.86 * aoF(), diffuseColor.rgb, smoothstep(-0.004, 0.004, vRest.z - hl));' : ''} }`) });
       return isSkin ? skinned(m, {
         head: 'attribute float aAO; varying float vAO; varying vec3 vRest;', pos: 'vRest = position; vAO = aAO; if (transformed.x > uFloor.x && transformed.x < uFloor.y && transformed.y > uFloor.z && transformed.y < uFloor.w) transformed.z = max(transformed.z, uFloorZ + 0.0);',
         frag: f => f.replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + NOISE)
@@ -163,7 +169,7 @@ class Doll {
     this.body.customDepthMaterial = skinnedDepth(uni);
     this.group.add(this.body);
     // fur shells over the skin: soft fibre tufts (≈ pixel-size noise, thinning with height) → fuzzy edge, depth, root shadow
-    const sg = new THREE.InstancedBufferGeometry(); sg.index = new THREE.BufferAttribute(idx.subarray(0, (order.filter(t => /_under|_fur/.test(B.mats[Mi[t]] || '')).length) * 3), 1);
+    const sg = new THREE.InstancedBufferGeometry(); sg.index = new THREE.BufferAttribute(idx.subarray(0, (order.filter(t => /_under|_fur/.test(B.mats[Mi[t]] || '') || (smoothCap && Mi[t] === capI)).length) * 3), 1);
     for (const k of ['position', 'normal', 'aJ', 'aW', 'aAO']) sg.setAttribute(k, g.getAttribute(k));
     const lay = new Float32Array(Q.shells); for (let i = 0; i < Q.shells; i++) lay[i] = (i + 1) / Q.shells;
     sg.setAttribute('aL', new THREE.InstancedBufferAttribute(lay, 1)); sg.instanceCount = Q.shells;
@@ -173,11 +179,12 @@ class Doll {
       head: `attribute float aL; attribute float aAO; varying float vAO; uniform float uFurLen; varying float vL; varying vec3 vRest;`,
       pos: `vL = aL; vAO = aAO; vRest = position; transformed += objectNormal * aL * uFurLen * 0.8 + vec3(0.0, 0.0, -0.45) * aL * aL * uFurLen; if (transformed.x > uFloor.x && transformed.x < uFloor.y && transformed.y > uFloor.z && transformed.y < uFloor.w) transformed.z = max(transformed.z, uFloorZ + 0.004);`,
       frag: f => f.replace('#include <common>', `#include <common>
-        varying float vL; varying vec3 vRest; uniform float uRoot;` + NOISE)
+        varying float vL; varying vec3 vRest; uniform float uRoot;` + NOISE + (smoothCap ? HAIRLINE : ''))
         .replace('#include <alphatest_fragment>', `
         vec3 q = vRest + vec3(0.0, 0.0, 0.012) * vL;                    // fibres lean, so neighbouring layers line up into strands
         float tuft = vn(q * 210.0) * 0.5 + vn(q * 105.0) * 0.22 + vn(q * 44.0) * 0.28;
         float a = smoothstep(vL * 0.78 - 0.02, vL * 0.78 + 0.34, tuft) * (1.0 - 0.5 * vL * vL);
+        ${smoothCap ? 'if (vRest.z > hairline(vRest)) discard;' : ''}
         if (a < 0.03) discard; diffuseColor.a = a;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = uFurCol * mix(1.0 - uMott, 1.0 + uMott * .45, mott(vRest)) * mix(uRoot, 1.04, clamp(vL * 1.4, 0.0, 1.0)) * aoF();`),
@@ -554,6 +561,14 @@ export async function start(canvas, opts = {}) {
       vec2 st = clamp(vMapUv, vec2(0.004), vec2(0.996)); vec3 pc = mix(texture2D(uClean, st).rgb, texture2D(map, st).rgb, q.x * q.y);
       diffuseColor.rgb *= pc;`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0 * 1.6;'); };
   const pmesh = new THREE.Mesh(pgeo, pmat); pmesh.position.set(1000, 515, 0); bg.add(pmesh);
+  // amps + mic stand: separate sharp renders (4 px per unit) laid exactly over the plate
+  const PROPS = { yellow: [8, 780, 470, 1004, 365], pink: [700, 470, 1230, 1014, 333] };
+  await Promise.all(Object.entries(PROPS).map(async ([id, [x0, y0, x1, y1, dx]]) => {
+    const tx = await tl.loadAsync(`prop_${id}.jpg?v=11`); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    const pmm = new THREE.MeshBasicMaterial({ map: tx, toneMapped: false, depthWrite: false, depthTest: false });
+    pmm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= texture2D(map, vMapUv, -0.5).rgb;'); };
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), pmm); q.position.set((x0 + x1) / 2 + dx, 1030 - (y0 + y1) / 2, 1); q.renderOrder = 1; bg.add(q);
+  }));
 
   // framing: 2000×1030 units = the Blender camera frame; each doll's frame is slid sideways by DX so the two stand side by side
   const DX = { yellow: 365, pink: 333 }, P0 = cam.projectionMatrix.clone(), cams = dolls.map(() => { const c = cam.clone(); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; c.matrixWorld.copy(cam.matrixWorld); c.matrixWorldInverse.copy(cam.matrixWorldInverse); return c; });
