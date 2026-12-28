@@ -157,15 +157,39 @@ function step(dt) {
 /* ------------------------------------------------------------ 화면 */
 let noteT = 0;
 function note(t) { $('#msg').textContent = t; $('#start').hidden = false; $('#go').hidden = P.state !== 'back'; clearTimeout(noteT); noteT = setTimeout(ui, 5000); }
-function ui() { const on = P.state !== 'back'; $('#start').hidden = on; $('#go').hidden = false; $('#msg').textContent = ''; $('#end').hidden = P.state !== 'perform'; $('#meters').hidden = !on; }
-function meter(id, txt, w, on, left) { const m = $(id); m.querySelector('i').textContent = txt; const s = m.querySelector('s'); s.style.width = (w * 100).toFixed(1) + '%'; s.style.left = left ? (left * 100).toFixed(1) + '%' : 0; m.classList.toggle('on', on); }
+function ui() { const on = P.state !== 'back'; $('#start').hidden = on; $('#go').hidden = false; $('#msg').textContent = ''; $('#end').hidden = P.state !== 'perform'; }
+/* 설명 카드: 원판(위에서 내려다본 모습, 아래쪽이 관객 쪽)과 작은 인형 그림이 실제 자세 P 를 그대로 따라 한다 */
+const xy = (deg, r) => { const t = deg * Math.PI / 180; return [120 + Math.sin(t) * r, 120 + Math.cos(t) * r]; }, chips = {};
+$('#dial').innerHTML = '<circle cx="120" cy="120" r="94" fill="none" stroke="#2a242c26" stroke-width="2"/><g id="needle"><path d="M120 120L120 186" stroke="#e2225f" stroke-width="7" stroke-linecap="round"/><path d="M107 183L120 200L133 183Z" fill="#e2225f"/><circle cx="120" cy="122" r="30" fill="#f6b21a"/><path d="M89 126a31 33 0 1 1 62 0q-8 4-14 2q-17-5-34 0q-6 2-14-2Z" fill="#a568b4"/><path d="M120 95V122M106 98L101 124M134 98L139 124" stroke="#8b4f9b" stroke-width="2.5" stroke-linecap="round"/><rect x="101" y="132" width="17" height="12" rx="3" fill="#2a242c"/><rect x="122" y="132" width="17" height="12" rx="3" fill="#2a242c"/><path d="M116 136h8" stroke="#2a242c" stroke-width="3"/></g>'
+  + Object.entries(VDIR).map(([v, d]) => { const [x, y] = xy(d, 100); return `<g class="d" data-v="${v}"><circle cx="${x}" cy="${y}" r="18"/><text x="${x}" y="${y + 6.8}">${v}</text></g>`; }).join('');
+for (const e of document.querySelectorAll('#dial .d')) chips[e.dataset.v] = e;
+const needle = $('#needle');
+const toy = (id, bend, up, rock, sq) => {                             // 옆에서 본 작은 인형: 다섯 마디가 조금씩 굽는다
+  let x = 0, y = -4, t = 0, d = 'M0 -4', hx = 0, hy = 0; for (let i = 0; i < 6; i++) { t += bend / 6 * Math.PI / 180; hx = x; hy = y; x += Math.sin(t) * 6.6; y -= Math.cos(t) * 6.6; d += `L${x.toFixed(1)} ${y.toFixed(1)}`; }
+  const r = (t * 180 / Math.PI).toFixed(1);
+  $(id).innerHTML = `<g transform="translate(36 ${(60 - up).toFixed(1)}) rotate(${rock.toFixed(1)}) scale(${(1 / Math.sqrt(sq)).toFixed(3)} ${sq.toFixed(3)})"><path d="${d}" fill="none" stroke="#f6b21a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r})"><path d="M-12 5Q-13-11 0-11Q10-11 9-3L-3-2L-5 7Z" fill="#a568b4"/><rect x="1" y="-1" width="9" height="5" rx="1.5" fill="#2a242c"/></g></g>`;
+};
+const cards = Object.fromEntries(['mP', 'mV', 'mL', 'mS'].map(k => [k, { el: $('#' + k), i: $('#' + k + ' i'), s: $('#' + k + ' .bar s'), em: $('#' + k + ' .bar em') }]));
+function meter(k, txt, w, on, left) { const m = cards[k]; if (m.i.textContent !== txt) m.i.textContent = txt; if (m.s) { m.s.style.width = (w * 100).toFixed(1) + '%'; m.s.style.left = ((left || 0) * 100).toFixed(1) + '%'; } m.el.classList.toggle('on', on); }
+/* 자리: 양옆에 카드가 들어가고도 인형이 충분히 크면 양옆, 아니면 아래 */
+function layout() {
+  const W = innerWidth, H = innerHeight, cw = clamp(W * .165, 236, 320), side = W >= 1100 && H > 520 && Math.min((W - 2 * cw - 36) / 1400, H / 1190) > .76 * H / 1190, b = document.body, clean = b.classList.contains('clean');
+  b.classList.toggle('side', side); b.classList.toggle('under', !side); b.style.setProperty('--cw', cw + 'px');
+  const under = side ? 0 : Math.ceil($('#info').getBoundingClientRect().height); b.style.setProperty('--under', under + 'px');
+  window.__rtInset = clean ? { side: 0, bottom: 0 } : { side: side ? cw + 18 : 0, bottom: under }; dispatchEvent(new Event('rt-layout'));
+}
+addEventListener('resize', layout); if (document.fonts) document.fonts.ready.then(layout); layout();
 let shown = '', holdT = 0;
 function hud(now) {
   const v = IN.voiced && P.state === 'perform', st = semis(), el = $('#vowel');
   if (v && IN.vowel) { if (shown !== IN.vowel) el.textContent = shown = IN.vowel; holdT = now; } el.classList.toggle('off', now - holdT > 350);
-  const c = clamp(.5 + st / 20); meter('#mP', v && IN.f0 ? `${Math.round(IN.f0)} Hz` : '', v ? Math.abs(c - .5) : 0, v && Math.abs(st) > 1.5, Math.min(c, .5));
-  meter('#mV', v && IN.vowel ? `${VDIR[IN.vowel]}°` : '', v && IN.vowel ? VDIR[IN.vowel] / 360 + .02 : 0, !!P.spin && v);
-  meter('#mL', v ? P.voicedT.toFixed(1) + '초' : '', v ? clamp(P.voicedT / 3) : 0, v && P.voicedT > S.longS); meter('#mS', '', IN.level, v && IN.level > S.loud);
+  const f = v && IN.f0, c = clamp(.5 + st / 20), loud = v && IN.level > S.loud, long = v && P.voicedT > S.longS;
+  meter('mP', f ? Math.round(IN.f0) + ' Hz' : '', f ? Math.abs(c - .5) : 0, !!f && Math.abs(st) > 1.5, Math.min(c, .5));
+  meter('mV', v && IN.vowel ? `${IN.vowel} ${VDIR[IN.vowel]}°` : '', 0, false);
+  meter('mL', v ? P.voicedT.toFixed(1) + '초' : '', v ? clamp(P.voicedT / 3) : 0, long); meter('mS', v ? (loud ? '크게' : IN.level < .25 ? '작게' : '보통') : '', P.state === 'perform' ? IN.level : 0, loud);
+  cards.mL.em.style.left = S.longS / 3 * 100 + '%'; cards.mS.em.style.left = S.loud * 100 + '%';
+  needle.setAttribute('transform', `rotate(${(-P.yaw).toFixed(1)} 120 120)`); const cur = v && IN.vowel; for (const w in chips) chips[w].classList.toggle('on', w === cur);
+  const R = window.__rtNow || { up: 0, sz: 1, rock: 0 }; toy('#fP', 180 - P.A, 0, 0, 1); toy('#fL', 0, R.up * 110, 0, R.sz); toy('#fS', 0, 0, R.rock * 2.2, 1);
   const k = $('#conn'), [t, cl] = IN.from === 'team' ? ['팀 인식기 연결됨', 'ok'] : IN.from === 'local' ? [IN.noise ? '주변 소음 재는 중' : '브라우저 인식 중', 'alt'] : IN.from === 'demo' ? ['자동 시연', 'alt'] : ['마이크 꺼짐', '']; if (k.textContent !== t) { k.textContent = t; k.className = cl; }
 }
 async function go() {
@@ -188,7 +212,7 @@ $('#noise').onclick = measureNoise;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); if (P.state === 'back' && !$('#go').disabled) go(); else doEnd(); }
-  else if (e.code === 'KeyF') full(); else if (e.code === 'KeyH') document.body.classList.toggle('clean'); else if (e.code === 'KeyD') toggleDemo(); else if (e.code === 'Escape') panel(false);
+  else if (e.code === 'KeyF') full(); else if (e.code === 'KeyH') { document.body.classList.toggle('clean'); layout(); } else if (e.code === 'KeyD') toggleDemo(); else if (e.code === 'Escape') panel(false);
 });
 if (navigator.wakeLock) { const lock = () => document.visibilityState === 'visible' && navigator.wakeLock.request('screen').catch(() => { }); lock(); document.addEventListener('visibilitychange', lock); }
 window.demoReady = err => { if (err) { $('#msg').textContent = '이 기기에서 3D를 열지 못했어요. 크롬으로 열어 주세요'; return; } $('#msg').textContent = ''; $('#go').disabled = false; };

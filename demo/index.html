@@ -18,15 +18,26 @@ button{cursor:pointer}
 .disp{font-family:"Do Hyeon","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
 #vowel{position:fixed;left:50%;top:max(3vh,env(safe-area-inset-top));transform:translateX(-50%);font-size:clamp(72px,17vh,190px);line-height:1;transition:opacity .12s;pointer-events:none}
 #vowel.off{opacity:0}
-#meters{position:fixed;left:50%;bottom:calc(2.2vh + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:clamp(14px,3vw,44px);width:min(900px,92vw);transition:opacity .3s}
-.m{flex:1;min-width:0}
-.m b{display:flex;justify-content:space-between;gap:6px;font-size:clamp(13px,1.9vh,18px);font-weight:700;white-space:nowrap}
-.m b i{font-style:normal;font-weight:500;color:var(--mute)}
-.bar{position:relative;height:8px;margin-top:5px;border-radius:4px;background:#2a242c26;overflow:hidden}
-.bar s{position:absolute;inset:0 auto 0 0;width:0;background:var(--ink);border-radius:4px}
-.bar.mid::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff}
-.m.on b,.m.on b i{color:var(--pink)}.m.on .bar s{background:var(--pink)}
-#start{position:fixed;left:50%;bottom:calc(5vh + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:92vw}
+/* 설명 카드: 넓으면 양옆, 좁으면 아래. 자리는 app.js layout() 이 정하고 인형 크기도 거기에 맞춘다 */
+#info{position:fixed;display:grid;gap:12px;pointer-events:none;transition:opacity .3s}
+body.side #info{inset:0;padding:76px 18px 18px;grid-template:repeat(3,auto)/var(--cw) var(--cw);justify-content:space-between;align-content:center}
+body.side #mV{grid-area:1/1/4/2;align-self:center}
+body.under #info{left:0;right:0;bottom:0;padding:0 14px calc(12px + env(safe-area-inset-bottom));grid-template-columns:minmax(150px,.8fr) 1fr 1fr 1fr;align-items:stretch;max-width:1100px;margin:auto}
+.m{min-width:0;padding:14px 16px;border-radius:16px;background:var(--card)}
+.m h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0;font-size:18px;font-weight:700;line-height:1.4;white-space:nowrap}
+.m h3 i{font-style:normal;font-size:15px;font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+.m p{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--mute);word-break:keep-all}
+.m .row{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
+.m .fig{display:block;width:72px;height:78px;overflow:visible}
+.bar{position:relative;height:10px;margin-top:8px;border-radius:5px;background:#2a242c22}
+.bar s{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--ink);border-radius:5px}
+.bar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--mute)}
+.ends{display:flex;justify-content:space-between;margin-top:3px;font-size:13px;color:var(--mute)}
+.m.on h3,.m.on h3 i{color:var(--pink)}.m.on .bar s{background:var(--pink)}
+#dial{display:block;width:100%;max-width:250px;margin:6px auto 0;overflow:visible}
+#dial text{font:700 19px "Noto Sans KR","Malgun Gothic",sans-serif;text-anchor:middle;fill:var(--ink)}
+#dial .d circle{fill:#fff;stroke:#2a242c33;stroke-width:1.5}#dial .d.on circle{fill:var(--pink);stroke:var(--pink)}#dial .d.on text{fill:#fff}
+#start{position:fixed;left:50%;bottom:calc(var(--under,0px) + 4vh + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:92vw}
 #go{min-height:64px;padding:0 44px;border:0;border-radius:32px;background:var(--ink);color:#fff;font-size:28px}
 #go:hover{background:#443b48}#go:disabled{opacity:.5;cursor:wait}
 #msg{margin:0;padding:3px 14px;border-radius:12px;background:var(--card);font-weight:500;text-align:center}#msg:empty{display:none}
@@ -44,9 +55,12 @@ button{cursor:pointer}
 #panel select,#panel input[type=text]{width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid #2a242c55;border-radius:10px;background:#fff}
 #panel p{margin:8px 0;font-size:14px;color:var(--mute)}
 #panel .btn{min-height:44px;padding:0 14px;border:1px solid #2a242c55;border-radius:10px;background:#fff;font-weight:500}
-body.clean #tools,body.clean #conn,body.clean #meters{opacity:0;pointer-events:none}
-@media(max-width:640px){#conn{font-size:13px;padding:7px 12px;max-width:52vw}#tools button{padding:0 11px}#meters{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}#vowel{top:12vh}#fs{display:none}}
-@media(max-height:480px){.m b{font-size:12px}#go{min-height:48px;font-size:22px}}
+body.clean #tools,body.clean #conn,body.clean #info{opacity:0;pointer-events:none}
+@media(max-width:1000px) and (orientation:portrait),(max-width:700px){.m{padding:11px 13px}.m .row{grid-template-columns:1fr}.m .fig{width:84px;height:92px;margin:2px auto 0}.m h3{font-size:16px}.m h3 i{font-size:14px}.m p{font-size:14px}.ends{display:none}}
+@media(min-width:701px) and (orientation:landscape){body.under #dial{max-width:138px}body.under .m{display:flex;flex-direction:column;justify-content:center}}
+@media(max-width:700px){.m .fig{display:none}#vowel{font-size:12vh}#conn{font-size:13px;padding:7px 12px;max-width:52vw}#tools button{padding:0 11px}#vowel{top:9vh}#fs{display:none}
+body.under #info{grid-template:repeat(3,auto)/minmax(132px,40%) 1fr;gap:8px;padding-left:10px;padding-right:10px}#mV{grid-area:1/1/4/2;display:flex;flex-direction:column;justify-content:center}.m{padding:8px 12px;border-radius:14px}.m p{margin-top:4px;font-size:13px;line-height:1.35}.bar{height:7px;margin-top:5px}}
+@media(max-height:520px){.m p,.ends,.m .fig{display:none}.m .row{grid-template-columns:1fr}.m{padding:7px 12px}#mV h3{display:block}#dial{max-width:96px;margin:0 auto}#mV h3 span{display:none}#go{min-height:48px;font-size:22px}body.under #info{align-items:center}#vowel{font-size:72px}}
 </style>
 </head>
 <body>
@@ -54,11 +68,11 @@ body.clean #tools,body.clean #conn,body.clean #meters{opacity:0;pointer-events:n
 <div id="vowel" class="disp off" aria-live="off"></div>
 <div id="conn">마이크 꺼짐</div>
 <div id="tools"><button id="end" hidden>끝내기</button><button id="fs">전체 화면</button><button id="set" aria-expanded="false" aria-controls="panel">설정</button></div>
-<div id="meters" hidden>
-  <div class="m" id="mP"><b>음높이 <i></i></b><div class="bar mid"><s></s></div></div>
-  <div class="m" id="mV"><b>모음 <i></i></b><div class="bar"><s></s></div></div>
-  <div class="m" id="mL"><b>길이 <i></i></b><div class="bar"><s></s></div></div>
-  <div class="m" id="mS"><b>세기 <i></i></b><div class="bar"><s></s></div></div>
+<div id="info" aria-label="목소리에 따라 움직이는 방법">
+  <div class="m" id="mV"><h3><span>모음</span> <i></i></h3><svg id="dial" viewBox="0 0 240 240" role="img" aria-label="모음 8방향 원판"></svg><p>모음마다 바라보는 방향이 달라요</p></div>
+  <div class="m" id="mP"><div class="row"><svg class="fig" viewBox="0 0 72 78" aria-hidden="true"><rect x="16" y="62" width="40" height="15" rx="3" fill="#2a242c"/><g id="fP"></g></svg><div><h3>음높이 <i></i></h3><div class="bar"><s></s><em style="left:50%"></em></div><div class="ends"><span>낮음</span><span>높음</span></div></div></div><p>낮으면 앞으로 숙이고, 높으면 뒤로 젖혀요</p></div>
+  <div class="m" id="mL"><div class="row"><svg class="fig" viewBox="0 0 72 78" aria-hidden="true"><rect x="16" y="62" width="40" height="15" rx="3" fill="#2a242c"/><g id="fL"></g></svg><div><h3>길이 <i></i></h3><div class="bar"><s></s><em></em></div><div class="ends"><span>짧게</span><span>길게</span></div></div></div><p>길게 끌면 통통 튀어요</p></div>
+  <div class="m" id="mS"><div class="row"><svg class="fig" viewBox="0 0 72 78" aria-hidden="true"><rect x="16" y="62" width="40" height="15" rx="3" fill="#2a242c"/><g id="fS"></g></svg><div><h3>세기 <i></i></h3><div class="bar"><s></s><em></em></div><div class="ends"><span>작게</span><span>크게</span></div></div></div><p>크게 내면 좌우로 떨려요</p></div>
 </div>
 <div id="start"><p id="msg" role="status">인형 준비 중…</p><button id="go" class="disp" disabled>시작</button></div>
 <section id="panel" hidden aria-label="설정">
@@ -73,13 +87,13 @@ body.clean #tools,body.clean #conn,body.clean #meters{opacity:0;pointer-events:n
   <label>바운스 시작 시간 <output></output><input id="sLong" type="range" min="0.4" max="2" step="0.1"></label>
   <label>낮은 소리에 숙이는 깊이 <output></output><input id="sLow" type="range" min="0" max="150" step="5" style="direction:rtl"></label>
   <label>반응 속도 <output></output><input id="sSpeed" type="range" min="0.8" max="3" step="0.1"></label>
-  <p>스페이스: 시작·끝내기 / F: 전체 화면 / H: 글자 숨기기 / D: 자동 시연</p>
+  <p>스페이스: 시작·끝내기 / F: 전체 화면 / H: 글자·설명 숨기기 / D: 자동 시연</p>
 </section>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
-<script src="vt_formant.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="vt_formant.js?v=10"></script>
+<script src="app.js?v=10"></script>
 <script type="module">
-try { const { start } = await import('./rt3d.js?v=6'); window.__rt = await start(document.getElementById('stage')); window.demoReady(); }
+try { const { start } = await import('./rt3d.js?v=10'); window.__rt = await start(document.getElementById('stage')); window.demoReady(); }
 catch (e) { console.error(e); window.demoReady(e); }
 </script>
 </body>
