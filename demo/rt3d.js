@@ -323,6 +323,8 @@ class Doll {
   buildOccluder(A) {
     const o = this.M.occluder, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(A(o.P), 3)); g.setIndex(new THREE.BufferAttribute(A(o.T), 1));
     const m = new THREE.MeshBasicMaterial({ colorWrite: false }); const mesh = new THREE.Mesh(g, m); mesh.renderOrder = -1; this.group.add(mesh);
+    // slide the mic toward the camera along the view rays: same outline on screen, but a bowing body always passes behind it
+    const cm = this.M.camera.m, k = .7, e = [cm[0][3], cm[1][3], cm[2][3]]; mesh.scale.setScalar(k); mesh.position.set(e[0] * (1 - k), e[1] * (1 - k), e[2] * (1 - k)); mesh.frustumCulled = false;
   }
   /* plush is soft: when the base turns, bends or rocks, the upper body follows late, overshoots a little and settles.
      Each bone carries three damped springs (twist, bend, side) driven by the change of the base's speed (inertia);
@@ -483,7 +485,7 @@ export async function start(canvas, opts = {}) {
   cam.matrixAutoUpdate = false; cam.matrixWorld.fromArray(cm.m.flat()).transpose(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
   const sens = cm.fit === 'VERTICAL' ? (cm.sensor_h || 24) : cm.sensor / aspect, fovV = 2 * Math.atan(sens / 2 / cm.lens);   // VERTICAL fit uses sensor_height
   cam.fov = THREE.MathUtils.radToDeg(fovV); cam.aspect = aspect; cam.near = .1; cam.far = 100; cam.updateProjectionMatrix();
-  cam.projectionMatrix.elements[9] += 2 * cm.shift[1] * aspect; cam.projectionMatrix.elements[8] += 2 * cm.shift[0];   // Blender shift: units of the larger side
+  { const v = cm.fit === 'VERTICAL'; cam.projectionMatrix.elements[9] += 2 * cm.shift[1] * (v ? 1 : aspect); cam.projectionMatrix.elements[8] += 2 * cm.shift[0] / (v ? aspect : 1); }   // Blender shift: units of the fitted side
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   const EXPO = Math.pow(2, cm.exposure), G = { gain: opts.gain || 1, key: .3, stage: 1.5, floor: .32 };
   const WORLD = [.6308 * .28, .624 * .28, .6584 * .28];        // Blender world background (Color × Strength)
