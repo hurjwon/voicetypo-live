@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>움찔이 · 실시간 데모</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--ink:#2a242c;--mute:#5f5763;--pink:#e2225f;--card:#ffffffe6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cbc7cb;color:var(--ink);font:16px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.disp{font-family:"Do Hyeon","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
+#vowel{position:fixed;left:50%;top:max(3vh,env(safe-area-inset-top));transform:translateX(-50%);font-size:clamp(72px,17vh,190px);line-height:1;transition:opacity .12s;pointer-events:none}
+#vowel.off{opacity:0}
+#meters{position:fixed;left:50%;bottom:calc(2.2vh + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:clamp(14px,3vw,44px);width:min(900px,92vw);transition:opacity .3s}
+.m{flex:1;min-width:0}
+.m b{display:flex;justify-content:space-between;gap:6px;font-size:clamp(13px,1.9vh,18px);font-weight:700;white-space:nowrap}
+.m b i{font-style:normal;font-weight:500;color:var(--mute)}
+.bar{position:relative;height:8px;margin-top:5px;border-radius:4px;background:#2a242c26;overflow:hidden}
+.bar s{position:absolute;inset:0 auto 0 0;width:0;background:var(--ink);border-radius:4px}
+.bar.mid::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff}
+.m.on b,.m.on b i{color:var(--pink)}.m.on .bar s{background:var(--pink)}
+#start{position:fixed;left:50%;bottom:calc(5vh + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:92vw}
+#go{min-height:64px;padding:0 44px;border:0;border-radius:32px;background:var(--ink);color:#fff;font-size:28px}
+#go:hover{background:#443b48}#go:disabled{opacity:.5;cursor:wait}
+#msg{margin:0;padding:3px 14px;border-radius:12px;background:var(--card);font-weight:500;text-align:center}#msg:empty{display:none}
+#tools{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}
+#tools button{min-width:44px;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--card);font-weight:500}
+#tools button:hover{background:#fff}
+#conn{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));padding:8px 14px;border-radius:20px;background:var(--card);font-size:14px;font-weight:500;line-height:1.4}
+#conn::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:#9a929d}
+#conn.ok::before{background:#1a9b57}#conn.alt::before{background:#e39a00}
+#panel{position:fixed;right:14px;top:70px;width:min(360px,calc(100vw - 28px));max-height:calc(100vh - 90px);overflow:auto;padding:18px;border-radius:16px;background:#fffffff5;box-shadow:0 12px 40px #0003}
+#panel h2{margin:0 0 10px;font-size:18px}
+#panel label{display:block;margin:12px 0;font-size:15px;font-weight:500}
+#panel label output{float:right;color:var(--mute)}
+#panel input[type=range]{width:100%;height:28px;margin:2px 0;accent-color:var(--pink)}
+#panel select,#panel input[type=text]{width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid #2a242c55;border-radius:10px;background:#fff}
+#panel p{margin:8px 0;font-size:14px;color:var(--mute)}
+#panel .btn{min-height:44px;padding:0 14px;border:1px solid #2a242c55;border-radius:10px;background:#fff;font-weight:500}
+body.clean #tools,body.clean #conn,body.clean #meters{opacity:0;pointer-events:none}
+@media(max-width:640px){#conn{font-size:13px;padding:7px 12px;max-width:52vw}#tools button{padding:0 11px}#meters{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}#vowel{top:12vh}#fs{display:none}}
+@media(max-height:480px){.m b{font-size:12px}#go{min-height:48px;font-size:22px}}
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="앰프 위에 선 노랑이와 분홍이. 목소리에 맞춰 움직여요"></canvas>
+<div id="vowel" class="disp off" aria-live="off"></div>
+<div id="conn">마이크 꺼짐</div>
+<div id="tools"><button id="end" hidden>끝내기</button><button id="fs">전체 화면</button><button id="set" aria-expanded="false" aria-controls="panel">설정</button></div>
+<div id="meters" hidden>
+  <div class="m" id="mP"><b>음높이 <i></i></b><div class="bar mid"><s></s></div></div>
+  <div class="m" id="mV"><b>모음 <i></i></b><div class="bar"><s></s></div></div>
+  <div class="m" id="mL"><b>길이 <i></i></b><div class="bar"><s></s></div></div>
+  <div class="m" id="mS"><b>세기 <i></i></b><div class="bar"><s></s></div></div>
+</div>
+<div id="start"><p id="msg" role="status">인형 준비 중…</p><button id="go" class="disp" disabled>시작</button></div>
+<section id="panel" hidden aria-label="설정">
+  <h2>설정</h2>
+  <label>소리 입력<select id="src"><option value="live">마이크 (실시간)</option><option value="demo">자동 시연 (마이크 없이)</option></select></label>
+  <label>마이크<select id="dev"><option value="">기본 마이크</option></select></label>
+  <label>팀 인식기 주소<input id="ws" type="text" spellcheck="false" autocomplete="off"></label>
+  <button class="btn" id="wsGo">다시 연결</button> <button class="btn" id="noise">주변 소음 다시 재기</button>
+  <label>소리 문턱 <output></output><input id="sGate" type="range" min="0.01" max="0.4" step="0.01"></label>
+  <label>마이크 세기 <output></output><input id="sGain" type="range" min="0.5" max="4" step="0.1"></label>
+  <label>떨림 시작 크기 <output></output><input id="sLoud" type="range" min="0.2" max="0.95" step="0.05"></label>
+  <label>바운스 시작 시간 <output></output><input id="sLong" type="range" min="0.4" max="2" step="0.1"></label>
+  <label>낮은 소리에 숙이는 깊이 <output></output><input id="sLow" type="range" min="0" max="150" step="5" style="direction:rtl"></label>
+  <label>반응 속도 <output></output><input id="sSpeed" type="range" min="0.8" max="3" step="0.1"></label>
+  <p>스페이스: 시작·끝내기 / F: 전체 화면 / H: 글자 숨기기 / D: 자동 시연</p>
+</section>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script src="vt_formant.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script type="module">
+try { const { start } = await import('./rt3d.js?v=6'); window.__rt = await start(document.getElementById('stage')); window.demoReady(); }
+catch (e) { console.error(e); window.demoReady(e); }
+</script>
+</body>
+</html>
